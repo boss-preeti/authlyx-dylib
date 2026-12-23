@@ -3,7 +3,7 @@
 static NSString *const kAuthlyXBase = @"https://api.authlyx.dev";
 static NSString *const kAuthlyXInitPath = @"/v3/initialize";
 static NSString *const kAuthlyXSignInPath = @"/v3/YOUR_SIGNIN_ENDPOINT"; // Sign-in doc ka exact path daalna hai
-static NSString *const kAppKey = @"YOUR_APP_KEY";
+static NSString *const kAppKey = @"my-ipa_b696b49f3dd61d2d4d67ae36e6ff7d605cf2f0fddfdb837a";
 static NSString *const kAppVersion = @"1.0.0";
 
 static void postJSON(NSString *path, NSDictionary *payload, void (^done)(NSDictionary *json, NSError *err)) {
