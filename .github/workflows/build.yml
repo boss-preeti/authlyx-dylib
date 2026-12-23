@@ -1,0 +1,30 @@
+name: Build iOS Dylib
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compile AuthlyXLock.dylib
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          xcrun --sdk iphoneos clang -dynamiclib \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -fobjc-arc \
+            -framework UIKit \
+            -framework Foundation \
+            -miphoneos-version-min=14.0 \
+            -o AuthlyXLock.dylib \
+            AuthlyXLock.m
+
+      - name: Upload Dylib
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuthlyXLock-dylib
+          path: AuthlyXLock.dylib
