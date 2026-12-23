@@ -1,5 +1,28 @@
 #import <UIKit/UIKit.h>
 
+static NSString *const kAuthlyXBase = @"https://api.authlyx.dev";
+static NSString *const kAuthlyXInitPath = @"/v3/initialize";
+static NSString *const kAuthlyXSignInPath = @"/v3/YOUR_SIGNIN_ENDPOINT"; // Sign-in doc ka exact path daalna hai
+static NSString *const kAppKey = @"YOUR_APP_KEY";
+static NSString *const kAppVersion = @"1.0.0";
+
+static void postJSON(NSString *path, NSDictionary *payload, void (^done)(NSDictionary *json, NSError *err)) {
+    NSURL *url = [NSURL URLWithString:[kAuthlyXBase stringByAppendingString:path]];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
+    req.HTTPMethod = @"POST";
+    [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    req.HTTPBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
+
+    [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *res, NSError *err) {
+        if (err || !data) {
+            done(nil, err);
+            return;
+        }
+        NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+        done(json, nil);
+    }] resume];
+}
+
 static void showAuthPopup(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIWindow *window = nil;
@@ -23,27 +46,27 @@ static void showAuthPopup(void) {
             NSString *key = alert.textFields.firstObject.text ?: @"";
             NSString *hwid = [[[UIDevice currentDevice] identifierForVendor] UUIDString] ?: @"unknown";
 
-            NSURL *url = [NSURL URLWithString:@"YOUR_AUTHLYX_API_URL"];
-            NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url];
-            req.HTTPMethod = @"POST";
-            [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
-
-            NSDictionary *body = @{@"key": key, @"hwid": hwid};
-            req.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
-
-            [[[NSURLSession sharedSession] dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *res, NSError *err) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    if (err || !data) {
-                        showAuthPopup();
-                        return;
-                    }
-                    NSDictionary *json = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-                    BOOL ok = [json[@"success"] boolValue] || [json[@"valid"] boolValue];
-                    if (!ok) {
-                        showAuthPopup();
-                    }
+            NSDictionary *initBody = @{@"appKey": kAppKey, @"version": kAppVersion};
+            postJSON(kAuthlyXInitPath, initBody, ^(NSDictionary *initJson, NSError *err) {
+                if (err || ![initJson[@"success"] boolValue]) {
+                    showAuthPopup();
+                    return;
+                }
+                NSDictionary *authBody = @{
+                    @"appKey": kAppKey,
+                    @"version": kAppVersion,
+                    @"key": key,
+                    @"hwid": hwid
+                };
+                postJSON(kAuthlyXSignInPath, authBody, ^(NSDictionary *json, NSError *err2) {
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        BOOL ok = !err2 && [json[@"success"] boolValue];
+                        if (!ok) {
+                            showAuthPopup();
+                        }
+                    });
                 });
-            }] resume];
+            });
         }]];
 
         [vc presentViewController:alert animated:YES completion:nil];
